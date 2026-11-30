@@ -17,6 +17,7 @@ function state() {
     loseSaveResponse: false,
     unavailable: false,
     rejectSessionOnce: false,
+    userId: '22222222-2222-2222-2222-222222222222',
     isAdmin: false,
     shops: [initialShop] as FixtureShop[],
     allShops: [initialShop] as FixtureShop[],
@@ -115,13 +116,13 @@ async function fixtures(context: BrowserContext, data: ReturnType<typeof state>)
   });
   await context.route('**/auth/v1/**', async route => {
     const payload = Buffer.from(JSON.stringify({
-      sub: '22222222-2222-2222-2222-222222222222',
+      sub: data.userId,
       aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600,
     })).toString('base64url');
     await route.fulfill({ json: {
       access_token: `eyJhbGciOiJIUzI1NiJ9.${payload}.fixture`,
       refresh_token: 'fixture-refresh', token_type: 'bearer', expires_in: 3600,
-      user: { id: '22222222-2222-2222-2222-222222222222', email: 'owner@example.test',
+      user: { id: data.userId, email: 'owner@example.test',
         aud: 'authenticated', app_metadata: {}, user_metadata: {} },
     } });
   });
@@ -207,6 +208,22 @@ test('reauthentication preserves an unconfirmed basket and its save identifier',
   expect(data.sales).toHaveLength(1);
 });
 
+test('signing in as another account clears the previous account unconfirmed basket', async ({ page, context }) => {
+  const data = state();
+  await fixtures(context, data);
+  await login(page);
+  await page.getByRole('button', { name: 'Coffee MUR 10.10' }).click();
+  data.rejectSessionOnce = true;
+  await page.getByRole('button', { name: 'Save sale', exact: true }).click();
+  await expect(page.getByText('An unconfirmed sale is retained on this page.', { exact: false })).toBeVisible();
+  data.userId = '33333333-3333-3333-3333-333333333333';
+  await page.getByLabel('Password', { exact: true }).fill('test-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save sale', exact: true })).toBeDisabled();
+  await expect(page.getByText('No items yet. Tap a menu item to start.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry same save' })).not.toBeVisible();
+});
+
 test('platform admin without membership creates a shop and manages members', async ({ page, context }) => {
   const data = state();
   data.isAdmin = true;
@@ -257,4 +274,20 @@ test('multi-shop selection protects baskets and binds retries to the original sh
   await expect(page.getByText('Active shop: Second location')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tea MUR 12.00' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Coffee MUR 10.10' })).not.toBeVisible();
+});
+
+test('screen changes preserve basket and menu form drafts', async ({ page, context }) => {
+  const data = state();
+  await fixtures(context, data);
+  await login(page);
+  await page.getByRole('button', { name: 'Coffee MUR 10.10' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByLabel('Item name').fill('Draft item');
+  await page.getByLabel('Price (MUR)').fill('12.34');
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Sell', exact: true }).click();
+  await expect(page.getByLabel('Quantity of Coffee')).toHaveText('1');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.getByLabel('Item name')).toHaveValue('Draft item');
+  await expect(page.getByLabel('Price (MUR)')).toHaveValue('12.34');
 });

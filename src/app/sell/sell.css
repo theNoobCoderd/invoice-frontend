@@ -1,0 +1,10 @@
+.menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: .7rem; }
+.item { text-align: left; background: white; color: #203a31; border: 1px solid #b9c9bd; padding: 1rem; min-height: 100px; }
+.item strong, .item span { display: block; overflow-wrap: anywhere; }
+.item span { margin-top: .5rem; }
+.basket-lines { list-style: none; padding: 0; }
+.basket-lines li { border-bottom: 1px solid #e2e8e1; padding: .8rem 0; }
+.quantity { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; }
+.quantity button { min-width: 44px; padding: .5rem; }
+.total { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 0; font-size: 1.1rem; }
+.wide { width: 100%; margin-top: .5rem; }

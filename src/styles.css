@@ -8,3 +8,20 @@ button:not(:disabled):hover { filter: brightness(.94); }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid #996218; outline-offset: 3px; }
 input, textarea { width: 100%; border: 1px solid #85998a; border-radius: 8px; padding: .7rem; min-height: 44px; background: white; color: #23372d; }
 textarea { min-height: 100px; resize: vertical; }
+h2 { font-size: 1.25rem; margin-top: 0; }
+h3 { margin: .4rem 0; font-size: 1.5rem; }
+.panel { background: white; border: 1px solid #d4ddd4; border-radius: 16px; padding: 1.2rem; margin-bottom: 1rem; }
+.sell-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.message { padding: .9rem; border-radius: 10px; overflow-wrap: anywhere; }
+.error { background: #fce6e4; color: #812a22; }
+.success { background: #dceee1; color: #204b31; }
+.warning { background: #fff1cf; color: #644400; }
+.muted { color: #56665d; font-size: .9rem; }
+button.secondary.danger { color: #8b302b; }
+.menu-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+form label { display: block; margin: .9rem 0 .35rem; }
+form button { margin: .8rem .5rem 0 0; }
+@media (max-width: 700px) {
+  .sell-layout { grid-template-columns: 1fr; }
+  .menu-row { flex-wrap: wrap; }
+}

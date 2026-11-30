@@ -1,0 +1,24 @@
+<main class="sell-layout">
+  <section>
+    <h2>Your menu</h2><p class="muted">Changes apply to future sales only.</p>
+    @if (!state.menuLoaded()) { <p>Menu unavailable. Refresh to retry.</p> }
+    @for (item of state.items(); track item.id) {
+      <article class="panel menu-row">
+        <div><strong>{{ item.name }}</strong><p>{{ state.money(item.price) }} · {{ item.active ? 'Active' : 'Inactive' }}</p></div>
+        <button class="secondary" (click)="state.edit(item)" [disabled]="state.busy() || !state.menuLoaded()">Edit {{ item.name }}</button>
+      </article>
+    }
+  </section>
+  <section class="panel">
+    <h2>{{ state.editItem() ? 'Edit item' : 'Add item' }}</h2>
+    <form (ngSubmit)="state.saveItem()">
+      <label for="item-name">Item name</label>
+      <input id="item-name" name="item-name" [(ngModel)]="state.itemName" required maxlength="120">
+      <label for="price">Price (MUR)</label>
+      <input id="price" name="price" type="text" inputmode="decimal" [(ngModel)]="state.itemPrice" required placeholder="0.00">
+      <label class="checkbox"><input name="active" type="checkbox" [(ngModel)]="state.itemActive"> Available for sale</label>
+      <button type="submit" [disabled]="state.busy() || !state.itemName.trim()">Save item</button>
+      @if (state.editItem()) { <button class="secondary" type="button" (click)="state.cancelEdit()" [disabled]="state.busy()">Cancel edit</button> }
+    </form>
+  </section>
+</main>

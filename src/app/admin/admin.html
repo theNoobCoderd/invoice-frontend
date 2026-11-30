@@ -1,0 +1,48 @@
+<main class="sell-layout">
+  <section>
+    <h2>Manage shops</h2>
+    @if (state.adminShops(); as all) {
+      @if (!all.length) { <p class="panel">No shops yet. Add one using the form.</p> }
+      @for (entry of all; track entry.id) {
+        <article class="panel menu-row">
+          <div><strong>{{ entry.name }}</strong><p class="muted">{{ entry.id }}</p></div>
+          <div>
+            <button class="secondary" (click)="state.selectAdminShop(entry)" [disabled]="state.busy()">Members</button>
+            <button class="secondary" (click)="state.editShop(entry)" [disabled]="state.busy()">Rename</button>
+          </div>
+        </article>
+      }
+    } @else if (!state.busy()) { <p class="panel">Shop list unavailable. Refresh to retry.</p> }
+  </section>
+  <section>
+    <div class="panel">
+      <h2>{{ state.editingShop ? 'Rename shop' : 'Add shop' }}</h2>
+      <form (ngSubmit)="state.saveShop()">
+        <label for="shop-name">Shop name</label>
+        <input id="shop-name" name="shop-name" [(ngModel)]="state.shopName" maxlength="120" required>
+        <button type="submit" [disabled]="state.busy() || !state.shopName.trim()">Save shop</button>
+        @if (state.editingShop) { <button type="button" class="secondary" (click)="state.newShop()" [disabled]="state.busy()">Cancel rename</button> }
+      </form>
+    </div>
+    @if (state.adminShop(); as selected) {
+      <div class="panel">
+        <h2>Members of {{ selected.name }}</h2>
+        <p class="muted">Enter an existing Supabase Auth user UUID. The app cannot verify that this account exists and does not create accounts.</p>
+        <form (ngSubmit)="state.addMember()">
+          <label for="member-uuid">User UUID</label>
+          <input id="member-uuid" name="member-uuid" [(ngModel)]="state.memberUuid" required maxlength="36" autocomplete="off">
+          <button type="submit" [disabled]="state.busy() || !state.memberUuid.trim()">Add member</button>
+        </form>
+        @if (state.members(); as memberList) {
+          @if (!memberList.length) { <p>No members assigned.</p> }
+          @for (member of memberList; track member.userId) {
+            <div class="member-row">
+              <span>{{ member.userId }}</span>
+              <button class="secondary danger" (click)="state.removeMember(member.userId)" [disabled]="state.busy()">Remove</button>
+            </div>
+          }
+        } @else if (!state.busy()) { <p>Members unavailable. Refresh to retry.</p> }
+      </div>
+    }
+  </section>
+</main>

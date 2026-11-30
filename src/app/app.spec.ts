@@ -4,11 +4,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { App } from './app';
 import { Auth } from './auth';
 import { SalesApi } from './sales-api';
+import { SalesState } from './sales-state';
 import { basketTotal, cents, MenuItem } from './models';
 
 describe('Sales book', () => {
   const item: MenuItem = { id: 'coffee', name: 'Coffee', price: '10.10', active: true, version: 0 };
-  let app: App;
+  let app: SalesState;
   let api: jasmine.SpyObj<SalesApi>;
 
   beforeEach(() => {
@@ -20,7 +21,7 @@ describe('Sales book', () => {
         { provide: SalesApi, useValue: api },
       ],
     });
-    app = TestBed.createComponent(App).componentInstance;
+    app = TestBed.createComponent(App).componentInstance.state;
     app.menuLoaded.set(true);
     app.shop.set({ id: 'shop', name: 'Test', currency: 'MUR', timezone: '+04:00' });
     api.account.and.resolveTo({ platformAdmin: false, shops: [app.shop()!] });
@@ -62,6 +63,31 @@ describe('Sales book', () => {
     expect(app.pending()).toBeNull();
     expect(app.stale()).toBeTrue();
     expect(app.basket().length).toBe(1);
+  });
+
+  it('updates stale basket prices and removes unavailable items during review', async () => {
+    app.add(item);
+    app.stale.set(true);
+    api.menu.and.resolveTo([{ ...item, price: '12.50', version: 1 }]);
+    await app.reviewPrices();
+    expect(app.stale()).toBeFalse();
+    expect(app.total()).toBe('12.50');
+    expect(app.basket()[0].item.version).toBe(1);
+
+    app.stale.set(true);
+    api.menu.and.resolveTo([{ ...item, active: false, version: 2 }]);
+    await app.reviewPrices();
+    expect(app.basket()).toEqual([]);
+    expect(app.stale()).toBeFalse();
+  });
+
+  it('warns before unloading an unsaved basket', () => {
+    const event = jasmine.createSpyObj<BeforeUnloadEvent>('beforeunload', ['preventDefault']);
+    app.beforeUnload(event);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    app.add(item);
+    app.beforeUnload(event);
+    expect(event.preventDefault).toHaveBeenCalled();
   });
 
   it('only clears a basket after confirmed persistence', async () => {

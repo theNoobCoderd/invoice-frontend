@@ -1,0 +1,44 @@
+<main class="sell-layout">
+  <section aria-labelledby="menu-title">
+    <h2 id="menu-title">What did you sell?</h2>
+    @if (!state.menuLoaded()) {
+      <p>Menu unavailable. Refresh to retry.</p>
+    } @else if (!state.available().length) {
+      <p class="panel">Your menu is empty. Open Menu to add your first item.</p>
+    }
+    <div class="menu-grid">
+      @for (item of state.available(); track item.id) {
+        <button class="item" (click)="state.add(item)" [disabled]="state.busy() || !!state.pending() || state.stale() || !state.menuLoaded()">
+          <strong>{{ item.name }}</strong><span>{{ state.money(item.price) }}</span>
+        </button>
+      }
+    </div>
+  </section>
+  <section class="panel basket" aria-labelledby="basket-title">
+    <h2 id="basket-title">Current sale</h2>
+    <p class="muted">Record a completed purchase. This basket stays on this device until saved.</p>
+    @if (state.pending()) {
+      <p class="message warning" role="status">Save not yet confirmed. Keep this page open and retry the same sale. Editing is locked to prevent duplicates.</p>
+    }
+    @if (state.stale()) {
+      <p class="message warning" role="alert">The menu changed. Review current prices before saving.</p>
+      <button class="secondary" (click)="state.reviewPrices()" [disabled]="state.busy()">Update basket prices</button>
+    }
+    @if (!state.basket().length) { <p>No items yet. Tap a menu item to start.</p> }
+    <ul class="basket-lines">
+      @for (line of state.basket(); track line.item.id) {
+        <li>
+          <div><strong>{{ line.item.name }}</strong><div class="muted">{{ state.money(line.item.price) }} each</div></div>
+          <div class="quantity">
+            <button class="secondary" [attr.aria-label]="'Decrease ' + line.item.name" (click)="state.quantity(line.item.id, -1)" [disabled]="state.busy() || !!state.pending() || state.stale()">−</button>
+            <span [attr.aria-label]="'Quantity of ' + line.item.name">{{ line.quantity }}</span>
+            <button class="secondary" [attr.aria-label]="'Increase ' + line.item.name" (click)="state.quantity(line.item.id, 1)" [disabled]="state.busy() || !!state.pending() || state.stale() || line.quantity >= 999">+</button>
+          </div>
+        </li>
+      }
+    </ul>
+    <div class="total"><span>Total</span><strong>{{ state.money(state.total()) }}</strong></div>
+    <button class="wide" (click)="state.save()" [disabled]="state.busy() || !state.basket().length || state.stale()">{{ state.pending() ? 'Retry same save' : 'Save sale' }}</button>
+    <button class="secondary wide" (click)="state.clear()" [disabled]="state.busy() || !!state.pending() || !state.basket().length">Clear basket</button>
+  </section>
+</main>

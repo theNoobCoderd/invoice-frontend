@@ -1,0 +1,39 @@
+<main>
+  <h2>Today's sales</h2>
+  @if (state.day(); as summary) {
+    <section class="panel summary">
+      <div><p class="muted">{{ summary.date }} · UTC+04:00</p><h3>{{ state.money(summary.total) }}</h3></div>
+      <p>{{ summary.completedCount }} completed sales</p>
+    </section>
+    <p class="muted">Recorded sales, not profit or cash balance. Voided sales are excluded from the total.</p>
+    @if (!summary.sales.length) { <p class="panel">No sales recorded today.</p> }
+    @for (sale of summary.sales; track sale.id) {
+      <article class="panel sale">
+        <div class="sale-heading"><strong>{{ state.time(sale.createdAt) }} · {{ state.money(sale.total) }}</strong><span class="badge">{{ sale.status }}</span></div>
+        <details><summary>View items and details</summary>
+          <ul>@for (line of sale.lines; track line.itemId) {
+            <li>{{ line.quantity }} × {{ line.name }} · {{ state.money(line.unitPrice) }} each · {{ state.money(line.lineTotal) }}</li>
+          }</ul>
+          <p class="muted">Reference: {{ sale.id }}</p>
+          @if (sale.voidReason) { <p>Void reason: {{ sale.voidReason }}</p> }
+          @if (sale.voidedAt) { <p>Voided at {{ state.time(sale.voidedAt) }} (UTC+04:00)</p> }
+        </details>
+        @if (sale.status === 'COMPLETED') {
+          <button class="secondary danger" (click)="state.startVoid(sale)" [disabled]="state.busy()">Void sale</button>
+        }
+      </article>
+    }
+  } @else if (!state.busy()) { <p class="panel">Sales data unavailable. Refresh to retry.</p> }
+  @if (state.voidTarget(); as target) {
+    <section class="panel correction" aria-labelledby="void-title">
+      <h3 id="void-title">Void sale of {{ state.money(target.total) }}?</h3>
+      <p>This retains the sale's history and removes it from the daily total. It does not issue a refund.</p>
+      <form (ngSubmit)="state.confirmVoid()">
+        <label for="reason">Reason</label>
+        <textarea id="reason" name="reason" [(ngModel)]="state.voidReason" required maxlength="500"></textarea>
+        <button type="submit" [disabled]="state.busy() || !state.voidReason.trim()">Confirm void</button>
+        <button type="button" class="secondary" (click)="state.voidTarget.set(null)" [disabled]="state.busy()">Cancel</button>
+      </form>
+    </section>
+  }
+</main>

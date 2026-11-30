@@ -1,0 +1,9 @@
+.summary, .sale-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.badge { background: #e7ece5; padding: .3rem .6rem; border-radius: 6px; font-size: .75rem; }
+.sale details { margin: 1rem 0; }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
+.sale li { margin-bottom: .5rem; overflow-wrap: anywhere; }
+.correction { border: 2px solid #8b302b; }
+@media (max-width: 700px) {
+  .sale-heading { flex-wrap: wrap; }
+}
