@@ -1,0 +1,222 @@
+<div class="shell">
+  <header>
+    <div><p class="eyebrow">DIGITAL SALES BOOK</p><h1>{{ shop()?.name || 'Coffee shop' }}</h1></div>
+    @if (auth.session()) {
+      <button class="secondary" (click)="logout()" [disabled]="busy() || !!pending()">Sign out</button>
+    }
+  </header>
+
+  @if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="message success" role="status">{{ notice() }}</p> }
+  @if (starting()) {
+    <p role="status">Connecting to your sales book...</p>
+  } @else if (!auth.session()) {
+    <main class="login panel">
+      <h2>Welcome back</h2><p>Sign in on your phone or laptop to access saved sales.</p>
+      @if (pending()) {
+        <p class="message warning">An unconfirmed sale is retained on this page. Sign in to the same account to retry it.</p>
+      }
+      <form (ngSubmit)="login()">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" [(ngModel)]="email" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" [(ngModel)]="password" required>
+        <button type="submit" [disabled]="busy()">{{ busy() ? 'Signing in...' : 'Sign in' }}</button>
+      </form>
+      <p class="muted">Sign in with an existing account assigned by your administrator.</p>
+    </main>
+  } @else {
+    <nav aria-label="Main navigation">
+      <button [class.selected]="screen() === 'sell'" [attr.aria-current]="screen() === 'sell' ? 'page' : null" (click)="navigate('sell')" [disabled]="busy() || !shop()">Sell</button>
+      <button [class.selected]="screen() === 'today'" [attr.aria-current]="screen() === 'today' ? 'page' : null" (click)="navigate('today')" [disabled]="busy() || !shop()">Today</button>
+      <button [class.selected]="screen() === 'menu'" [attr.aria-current]="screen() === 'menu' ? 'page' : null" (click)="navigate('menu')" [disabled]="busy() || !shop()">Menu</button>
+      @if (platformAdmin()) {
+        <button [class.selected]="screen() === 'admin'" [attr.aria-current]="screen() === 'admin' ? 'page' : null" (click)="navigate('admin')" [disabled]="busy()">Admin</button>
+      }
+    </nav>
+    @if (accountLoaded() && (shops().length > 1 || (shops().length > 0 && !shop()) || (shop() && !shops().includes(shop()!)))) {
+      <section class="shop-switcher" aria-label="Choose active shop">
+        <strong>{{ shop() ? 'Active shop: ' + shop()!.name : 'Choose a shop' }}</strong>
+        @for (option of shops(); track option.id) {
+          <button class="secondary" [attr.aria-pressed]="option.id === shop()?.id" (click)="selectShop(option.id)" [disabled]="busy() || !!pending()">{{ option.name }}</button>
+        }
+        @if (pending()) { <span class="muted">Resolve the unconfirmed save before switching shops.</span> }
+      </section>
+    }
+    <div class="toolbar">
+      <span class="muted">MUR · UTC+04:00 · Internet required</span>
+      <button class="secondary" (click)="refresh()" [disabled]="busy()">Refresh</button>
+    </div>
+    @if (busy()) { <p role="status">Working...</p> }
+    @if (!shop() && !busy() && screen() !== 'admin') {
+      @if (!accountLoaded()) { <p class="panel">Account data is unavailable. Use Refresh to retry.</p> }
+      @else if (!shops().length) {
+        <p class="panel">This account is not assigned to a shop. @if (platformAdmin()) { Open Admin to manage shops. } @else { Contact your administrator. }</p>
+      } @else { <p class="panel">Choose a shop above to continue.</p> }
+    }
+    @if (shop() && screen() === 'sell') {
+      <main class="sell-layout">
+        <section aria-labelledby="menu-title">
+          <h2 id="menu-title">What did you sell?</h2>
+          @if (!menuLoaded()) {
+            <p>Menu unavailable. Refresh to retry.</p>
+          } @else if (!available().length) {
+            <p class="panel">Your menu is empty. Open Menu to add your first item.</p>
+          }
+          <div class="menu-grid">
+            @for (item of available(); track item.id) {
+              <button class="item" (click)="add(item)" [disabled]="busy() || !!pending() || stale() || !menuLoaded()">
+                <strong>{{ item.name }}</strong><span>{{ money(item.price) }}</span>
+              </button>
+            }
+          </div>
+        </section>
+        <section class="panel basket" aria-labelledby="basket-title">
+          <h2 id="basket-title">Current sale</h2>
+          <p class="muted">Record a completed purchase. This basket stays on this device until saved.</p>
+          @if (pending()) {
+            <p class="message warning" role="status">Save not yet confirmed. Keep this page open and retry the same sale. Editing is locked to prevent duplicates.</p>
+          }
+          @if (stale()) {
+            <p class="message warning" role="alert">The menu changed. Review current prices before saving.</p>
+            <button class="secondary" (click)="reviewPrices()" [disabled]="busy()">Update basket prices</button>
+          }
+          @if (!basket().length) { <p>No items yet. Tap a menu item to start.</p> }
+          <ul class="basket-lines">
+            @for (line of basket(); track line.item.id) {
+              <li>
+                <div><strong>{{ line.item.name }}</strong><div class="muted">{{ money(line.item.price) }} each</div></div>
+                <div class="quantity">
+                  <button class="secondary" [attr.aria-label]="'Decrease ' + line.item.name" (click)="quantity(line.item.id, -1)" [disabled]="busy() || !!pending() || stale()">−</button>
+                  <span [attr.aria-label]="'Quantity of ' + line.item.name">{{ line.quantity }}</span>
+                  <button class="secondary" [attr.aria-label]="'Increase ' + line.item.name" (click)="quantity(line.item.id, 1)" [disabled]="busy() || !!pending() || stale() || line.quantity >= 999">+</button>
+                </div>
+              </li>
+            }
+          </ul>
+          <div class="total"><span>Total</span><strong>{{ money(total()) }}</strong></div>
+          <button class="wide" (click)="save()" [disabled]="busy() || !basket().length || stale()">{{ pending() ? 'Retry same save' : 'Save sale' }}</button>
+          <button class="secondary wide" (click)="clear()" [disabled]="busy() || !!pending() || !basket().length">Clear basket</button>
+        </section>
+      </main>
+    }
+    @if (shop() && screen() === 'today') {
+      <main>
+        <h2>Today's sales</h2>
+        @if (day(); as summary) {
+          <section class="panel summary">
+            <div><p class="muted">{{ summary.date }} · UTC+04:00</p><h3>{{ money(summary.total) }}</h3></div>
+            <p>{{ summary.completedCount }} completed sales</p>
+          </section>
+          <p class="muted">Recorded sales, not profit or cash balance. Voided sales are excluded from the total.</p>
+          @if (!summary.sales.length) { <p class="panel">No sales recorded today.</p> }
+          @for (sale of summary.sales; track sale.id) {
+            <article class="panel sale">
+              <div class="sale-heading"><strong>{{ time(sale.createdAt) }} · {{ money(sale.total) }}</strong><span class="badge">{{ sale.status }}</span></div>
+              <details><summary>View items and details</summary>
+                <ul>@for (line of sale.lines; track line.itemId) {
+                  <li>{{ line.quantity }} × {{ line.name }} · {{ money(line.unitPrice) }} each · {{ money(line.lineTotal) }}</li>
+                }</ul>
+                <p class="muted">Reference: {{ sale.id }}</p>
+                @if (sale.voidReason) { <p>Void reason: {{ sale.voidReason }}</p> }
+                @if (sale.voidedAt) { <p>Voided at {{ time(sale.voidedAt) }} (UTC+04:00)</p> }
+              </details>
+              @if (sale.status === 'COMPLETED') {
+                <button class="secondary danger" (click)="startVoid(sale)" [disabled]="busy()">Void sale</button>
+              }
+            </article>
+          }
+        } @else if (!busy()) { <p class="panel">Sales data unavailable. Refresh to retry.</p> }
+        @if (voidTarget(); as target) {
+          <section class="panel correction" aria-labelledby="void-title">
+            <h3 id="void-title">Void sale of {{ money(target.total) }}?</h3>
+            <p>This retains the sale's history and removes it from the daily total. It does not issue a refund.</p>
+            <form (ngSubmit)="confirmVoid()">
+              <label for="reason">Reason</label>
+              <textarea id="reason" name="reason" [(ngModel)]="voidReason" required maxlength="500"></textarea>
+              <button type="submit" [disabled]="busy() || !voidReason.trim()">Confirm void</button>
+              <button type="button" class="secondary" (click)="voidTarget.set(null)" [disabled]="busy()">Cancel</button>
+            </form>
+          </section>
+        }
+      </main>
+    }
+    @if (shop() && screen() === 'menu') {
+      <main class="sell-layout">
+        <section>
+          <h2>Your menu</h2><p class="muted">Changes apply to future sales only.</p>
+          @if (!menuLoaded()) { <p>Menu unavailable. Refresh to retry.</p> }
+          @for (item of items(); track item.id) {
+            <article class="panel menu-row">
+              <div><strong>{{ item.name }}</strong><p>{{ money(item.price) }} · {{ item.active ? 'Active' : 'Inactive' }}</p></div>
+              <button class="secondary" (click)="edit(item)" [disabled]="busy() || !menuLoaded()">Edit {{ item.name }}</button>
+            </article>
+          }
+        </section>
+        <section class="panel">
+          <h2>{{ editItem() ? 'Edit item' : 'Add item' }}</h2>
+          <form (ngSubmit)="saveItem()">
+            <label for="item-name">Item name</label>
+            <input id="item-name" name="item-name" [(ngModel)]="itemName" required maxlength="120">
+            <label for="price">Price (MUR)</label>
+            <input id="price" name="price" type="text" inputmode="decimal" [(ngModel)]="itemPrice" required placeholder="0.00">
+            <label class="checkbox"><input name="active" type="checkbox" [(ngModel)]="itemActive"> Available for sale</label>
+            <button type="submit" [disabled]="busy() || !itemName.trim()">Save item</button>
+            @if (editItem()) { <button class="secondary" type="button" (click)="cancelEdit()" [disabled]="busy()">Cancel edit</button> }
+          </form>
+        </section>
+      </main>
+    }
+    @if (platformAdmin() && screen() === 'admin') {
+      <main class="sell-layout">
+        <section>
+          <h2>Manage shops</h2>
+          @if (adminShops(); as all) {
+            @if (!all.length) { <p class="panel">No shops yet. Add one using the form.</p> }
+            @for (entry of all; track entry.id) {
+              <article class="panel menu-row">
+                <div><strong>{{ entry.name }}</strong><p class="muted">{{ entry.id }}</p></div>
+                <div>
+                  <button class="secondary" (click)="selectAdminShop(entry)" [disabled]="busy()">Members</button>
+                  <button class="secondary" (click)="editShop(entry)" [disabled]="busy()">Rename</button>
+                </div>
+              </article>
+            }
+          } @else if (!busy()) { <p class="panel">Shop list unavailable. Refresh to retry.</p> }
+        </section>
+        <section>
+          <div class="panel">
+            <h2>{{ editingShop ? 'Rename shop' : 'Add shop' }}</h2>
+            <form (ngSubmit)="saveShop()">
+              <label for="shop-name">Shop name</label>
+              <input id="shop-name" name="shop-name" [(ngModel)]="shopName" maxlength="120" required>
+              <button type="submit" [disabled]="busy() || !shopName.trim()">Save shop</button>
+              @if (editingShop) { <button type="button" class="secondary" (click)="newShop()" [disabled]="busy()">Cancel rename</button> }
+            </form>
+          </div>
+          @if (adminShop(); as selected) {
+            <div class="panel">
+              <h2>Members of {{ selected.name }}</h2>
+              <p class="muted">Enter an existing Supabase Auth user UUID. The app cannot verify that this account exists and does not create accounts.</p>
+              <form (ngSubmit)="addMember()">
+                <label for="member-uuid">User UUID</label>
+                <input id="member-uuid" name="member-uuid" [(ngModel)]="memberUuid" required maxlength="36" autocomplete="off">
+                <button type="submit" [disabled]="busy() || !memberUuid.trim()">Add member</button>
+              </form>
+              @if (members(); as memberList) {
+                @if (!memberList.length) { <p>No members assigned.</p> }
+                @for (member of memberList; track member.userId) {
+                  <div class="member-row">
+                    <span>{{ member.userId }}</span>
+                    <button class="secondary danger" (click)="removeMember(member.userId)" [disabled]="busy()">Remove</button>
+                  </div>
+                }
+              } @else if (!busy()) { <p>Members unavailable. Refresh to retry.</p> }
+            </div>
+          }
+        </section>
+      </main>
+    }
+  }
+  <footer>Simple records. No payment processing or tax calculations.</footer>
+</div>
